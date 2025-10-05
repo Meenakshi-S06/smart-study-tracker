@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coding - EduGrid</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .logo h2 {
+      background: linear-gradient(135deg, #B4A4E5, #E5B4D8);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="logo" style="margin-bottom: 32px; text-align: center;">
+        <h2>🎓 EduGrid</h2>
+      </div>
+      <nav>
+        <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i> Dashboard</a>
+        <a href="tasks.html" class="nav-item"><i class="fas fa-tasks"></i> Tasks</a>
+        <a href="coding.html" class="nav-item active"><i class="fas fa-code"></i> Coding</a>
+        <a href="courses.html" class="nav-item"><i class="fas fa-book"></i> Courses</a>
+        <a href="analytics.html" class="nav-item"><i class="fas fa-chart-line"></i> Analytics</a>
+        <a href="profile.html" class="nav-item"><i class="fas fa-user"></i> Profile</a>
+      </nav>
+      <div style="margin-top: auto; padding-top: 24px; border-top: 1px solid var(--border-light);">
+        <button id="theme-toggle" class="btn btn-secondary btn-sm" style="width: 100%;"><i class="fas fa-moon"></i></button>
+        <button id="logout-btn" class="btn btn-danger btn-sm" style="width: 100%; margin-top: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 24px;">
+        <h1>Coding Activity</h1>
+        <button class="btn btn-primary" onclick="openModal('add-coding-modal')"><i class="fas fa-plus"></i> Log Activity</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">Current Streak 🔥</p>
+          <h2 id="current-streak" style="color: #F59E0B;">0 days</h2>
+        </div>
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">Longest Streak</p>
+          <h2 id="longest-streak">0 days</h2>
+        </div>
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">Problems Solved</p>
+          <h2 id="problems-solved" style="color: var(--success);">0</h2>
+        </div>
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">Easy / Medium / Hard</p>
+          <h2 id="difficulty-breakdown">0 / 0 / 0</h2>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 24px;">
+        <h3 style="margin-bottom: 20px;">Recent Activities</h3>
+        <div id="coding-container"><p style="text-align: center; padding: 40px;">Loading...</p></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="add-coding-modal" class="modal">
+    <div class="modal-content">
+      <h2 style="margin-bottom: 24px;">Log Coding Activity</h2>
+      <form id="add-coding-form" onsubmit="handleAddCoding(event)">
+        <div class="form-group">
+          <label class="form-label">Platform</label>
+          <select id="coding-platform" class="form-select" required>
+            <option value="skillrack">SkillRack</option>
+            <option value="leetcode">LeetCode</option>
+            <option value="hackerrank">HackerRank</option>
+            <option value="codechef">CodeChef</option>
+            <option value="codeforces">Codeforces</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Problem Title</label>
+          <input type="text" id="coding-title" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Difficulty</label>
+          <select id="coding-difficulty" class="form-select" required>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" id="coding-date" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Problem URL (optional)</label>
+          <input type="url" id="coding-url" class="form-input" placeholder="https://...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes (optional)</label>
+          <textarea id="coding-notes" class="form-textarea" placeholder="Approach, learnings, etc."></textarea>
+        </div>
+        <div style="display: flex; gap: 12px;">
+          <button type="submit" class="btn btn-primary" style="flex: 1;">Log Activity</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('add-coding-modal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/theme.js"></script>
+  <script>
+    if (!sessionStorage.getItem('edugrid_token')) window.location.href = 'index.html';
+    const user = JSON.parse(sessionStorage.getItem('edugrid_user'));
+
+    async function loadCodingData() {
+      try {
+        const headers = { 'Authorization': `Bearer ${sessionStorage.getItem('edugrid_token')}` };
+        
+        const [activitiesRes, streakRes, statsRes] = await Promise.all([
+          fetch(getApiUrl(API_CONFIG.ENDPOINTS.CODING) + `/${user.id}`, { headers }),
+          fetch(getApiUrl(API_CONFIG.ENDPOINTS.CODING) + `/${user.id}/streak`, { headers }),
+          fetch(getApiUrl(API_CONFIG.ENDPOINTS.CODING) + `/${user.id}/stats`, { headers })
+        ]);
+
+        const activities = await activitiesRes.json();
+        const streak = await streakRes.json();
+        const stats = await statsRes.json();
+
+        document.getElementById('current-streak').textContent = `${streak.currentStreak || 0} days`;
+        document.getElementById('longest-streak').textContent = `${streak.longestStreak || 0} days`;
+        document.getElementById('problems-solved').textContent = stats.totalProblems || 0;
+        
+        const diff = stats.difficultyDistribution || { easy: 0, medium: 0, hard: 0 };
+        document.getElementById('difficulty-breakdown').textContent = `${diff.easy} / ${diff.medium} / ${diff.hard}`;
+
+        displayActivities(activities || []);
+      } catch (error) {
+        console.error('Error:', error);
+        document.getElementById('coding-container').innerHTML = '<p style="text-align: center; color: var(--danger); padding: 40px;">Error loading data</p>';
+      }
+    }
+
+    function displayActivities(activities) {
+      const container = document.getElementById('coding-container');
+      if (!activities.length) {
+        container.innerHTML = '<p style="text-align: center; padding: 40px;">No activities logged yet. Start tracking your coding journey!</p>';
+        return;
+      }
+      container.innerHTML = activities.map(activity => `
+        <div class="card" style="margin-bottom: 16px; padding: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: start;">
+            <div style="flex: 1;">
+              <h3 style="margin-bottom: 8px;">${activity.problemTitle}</h3>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+                <span class="badge badge-info">${activity.platform}</span>
+                <span class="badge badge-${activity.difficulty === 'easy' ? 'success' : activity.difficulty === 'medium' ? 'warning' : 'danger'}">${activity.difficulty}</span>
+                <span class="badge">📅 ${new Date(activity.date).toLocaleDateString()}</span>
+              </div>
+              ${activity.notes ? `<p style="color: var(--text-secondary); margin-bottom: 8px;">${activity.notes}</p>` : ''}
+              ${activity.problemUrl ? `<a href="${activity.problemUrl}" target="_blank" style="color: var(--primary);">View Problem →</a>` : ''}
+            </div>
+            <button class="btn btn-sm btn-danger" onclick="deleteActivity('${activity._id}')">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function handleAddCoding(event) {
+      event.preventDefault();
+      try {
+        const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.CODING), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${sessionStorage.getItem('edugrid_token')}`
+          },
+          body: JSON.stringify({
+            userId: user.id,
+            platform: document.getElementById('coding-platform').value,
+            problemTitle: document.getElementById('coding-title').value,
+            difficulty: document.getElementById('coding-difficulty').value,
+            date: document.getElementById('coding-date').value,
+            problemUrl: document.getElementById('coding-url').value || '',
+            notes: document.getElementById('coding-notes').value || ''
+          })
+        });
+        
+        if (!response.ok) throw new Error('Failed to log activity');
+        
+        closeModal('add-coding-modal');
+        document.getElementById('add-coding-form').reset();
+        loadCodingData();
+        if (typeof showToast === 'function') showToast('Activity logged successfully!');
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Error logging activity');
+      }
+    }
+
+    async function deleteActivity(activityId) {
+      if (!confirm('Delete this activity?')) return;
+      try {
+        const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.CODING) + '/' + activityId, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${sessionStorage.getItem('edugrid_token')}` }
+        });
+        
+        if (!response.ok) throw new Error('Failed to delete activity');
+        
+        loadCodingData();
+        if (typeof showToast === 'function') showToast('Activity deleted!');
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Error deleting activity');
+      }
+    }
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      if (confirm('Logout?')) {
+        sessionStorage.clear();
+        window.location.href = 'index.html';
+      }
+    });
+
+    // Set today's date as default
+    document.getElementById('coding-date').valueAsDate = new Date();
+
+    loadCodingData();
+  </script>
+</body>
+</html>

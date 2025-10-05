@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tasks - EduGrid</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .logo h2 {
+      background: linear-gradient(135deg, #B4A4E5, #E5B4D8);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="logo" style="margin-bottom: 32px; text-align: center;">
+        <h2>🎓 EduGrid</h2>
+      </div>
+      <nav>
+        <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i> Dashboard</a>
+        <a href="tasks.html" class="nav-item active"><i class="fas fa-tasks"></i> Tasks</a>
+        <a href="coding.html" class="nav-item"><i class="fas fa-code"></i> Coding</a>
+        <a href="courses.html" class="nav-item"><i class="fas fa-book"></i> Courses</a>
+        <a href="analytics.html" class="nav-item"><i class="fas fa-chart-line"></i> Analytics</a>
+        <a href="profile.html" class="nav-item"><i class="fas fa-user"></i> Profile</a>
+      </nav>
+      <div style="margin-top: auto; padding-top: 24px; border-top: 1px solid var(--border-light);">
+        <button id="theme-toggle" class="btn btn-secondary btn-sm" style="width: 100%;"><i class="fas fa-moon"></i></button>
+        <button id="logout-btn" class="btn btn-danger btn-sm" style="width: 100%; margin-top: 8px;"><i class="fas fa-sign-out-alt"></i> Logout</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 24px;">
+        <h1>My Tasks</h1>
+        <button class="btn btn-primary" onclick="openModal('add-task-modal')"><i class="fas fa-plus"></i> Add Task</button>
+      </div>
+
+      <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">Total</p>
+          <h2 id="total-tasks">0</h2>
+        </div>
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">Completed</p>
+          <h2 id="completed-tasks" style="color: var(--success);">0</h2>
+        </div>
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">In Progress</p>
+          <h2 id="progress-tasks" style="color: var(--warning);">0</h2>
+        </div>
+        <div class="stat-card">
+          <p style="color: var(--text-muted); font-size: 13px;">Pending</p>
+          <h2 id="pending-tasks" style="color: var(--danger);">0</h2>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 24px;">
+        <input type="text" id="search-tasks" class="form-input" placeholder="Search tasks..." style="max-width: 400px; margin-bottom: 20px;">
+        <div id="tasks-container"><p style="text-align: center; padding: 40px;">Loading...</p></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="add-task-modal" class="modal">
+    <div class="modal-content">
+      <h2 style="margin-bottom: 24px;">Add New Task</h2>
+      <form id="add-task-form" onsubmit="handleAddTask(event)">
+        <div class="form-group">
+          <label class="form-label">Title</label>
+          <input type="text" id="task-title" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea id="task-description" class="form-textarea"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select id="task-category" class="form-select">
+            <option value="academic">Academic</option>
+            <option value="personal">Personal</option>
+            <option value="work">Work</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Priority</label>
+          <select id="task-priority" class="form-select">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Due Date</label>
+          <input type="date" id="task-due-date" class="form-input">
+        </div>
+        <div style="display: flex; gap: 12px;">
+          <button type="submit" class="btn btn-primary" style="flex: 1;">Add Task</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('add-task-modal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/theme.js"></script>
+  <script>
+    if (!sessionStorage.getItem('edugrid_token')) window.location.href = 'index.html';
+    const user = JSON.parse(sessionStorage.getItem('edugrid_user'));
+    let allTasks = [];
+
+    async function loadTasks() {
+      try {
+        const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.TASKS) + `/${user.id}`, {
+          headers: { 'Authorization': `Bearer ${sessionStorage.getItem('edugrid_token')}` }
+        });
+        const data = await response.json();
+        allTasks = data || [];
+        displayTasks(allTasks);
+        updateStats(allTasks);
+      } catch (error) {
+        console.error('Error loading tasks:', error);
+        document.getElementById('tasks-container').innerHTML = '<p style="text-align: center; color: var(--danger); padding: 40px;">Error loading tasks</p>';
+      }
+    }
+
+    function displayTasks(tasks) {
+      const container = document.getElementById('tasks-container');
+      if (!tasks.length) {
+        container.innerHTML = '<p style="text-align: center; padding: 40px;">No tasks found. Add your first task!</p>';
+        return;
+      }
+      container.innerHTML = tasks.map(task => `
+        <div class="card" style="margin-bottom: 16px; padding: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: start;">
+            <div style="flex: 1;">
+              <h3>${task.title}</h3>
+              <p style="color: var(--text-secondary); margin: 8px 0;">${task.description || 'No description'}</p>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
+                <span class="badge badge-info">${task.category}</span>
+                <span class="badge badge-${task.priority === 'high' ? 'danger' : task.priority === 'medium' ? 'warning' : 'success'}">${task.priority}</span>
+                <span class="badge badge-${task.status === 'completed' ? 'success' : task.status === 'in-progress' ? 'warning' : 'info'}">${task.status}</span>
+                ${task.dueDate ? `<span class="badge">${new Date(task.dueDate).toLocaleDateString()}</span>` : ''}
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              ${task.status !== 'in-progress' ? `<button class="btn btn-sm btn-outline" onclick="updateStatus('${task._id}', 'in-progress')">Start</button>` : ''}
+              ${task.status !== 'completed' ? `<button class="btn btn-sm btn-success" onclick="updateStatus('${task._id}', 'completed')">Complete</button>` : ''}
+              <button class="btn btn-sm btn-danger" onclick="deleteTask('${task._id}')"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateStats(tasks) {
+      document.getElementById('total-tasks').textContent = tasks.length;
+      document.getElementById('completed-tasks').textContent = tasks.filter(t => t.status === 'completed').length;
+      document.getElementById('progress-tasks').textContent = tasks.filter(t => t.status === 'in-progress').length;
+      document.getElementById('pending-tasks').textContent = tasks.filter(t => t.status === 'pending').length;
+    }
+
+    async function handleAddTask(event) {
+      event.preventDefault();
+      try {
+        const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.TASKS), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${sessionStorage.getItem('edugrid_token')}`
+          },
+          body: JSON.stringify({
+            userId: user.id,
+            title: document.getElementById('task-title').value,
+            description: document.getElementById('task-description').value,
+            category: document.getElementById('task-category').value,
+            priority: document.getElementById('task-priority').value,
+            dueDate: document.getElementById('task-due-date').value || null,
+            status: 'pending'
+          })
+        });
+        
+        if (!response.ok) throw new Error('Failed to add task');
+        
+        closeModal('add-task-modal');
+        document.getElementById('add-task-form').reset();
+        loadTasks();
+        if (typeof showToast === 'function') showToast('Task added successfully!');
+      } catch (error) {
+        console.error('Error adding task:', error);
+        alert('Error adding task');
+      }
+    }
+
+    async function updateStatus(taskId, status) {
+      try {
+        const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.TASKS) + '/' + taskId + '/status', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${sessionStorage.getItem('edugrid_token')}`
+          },
+          body: JSON.stringify({ status })
+        });
+        
+        if (!response.ok) throw new Error('Failed to update status');
+        
+        loadTasks();
+        if (typeof showToast === 'function') showToast('Task updated!');
+      } catch (error) {
+        console.error('Error updating task:', error);
+        alert('Error updating task');
+      }
+    }
+
+    async function deleteTask(taskId) {
+      if (!confirm('Delete this task?')) return;
+      try {
+        const response = await fetch(getApiUrl(API_CONFIG.ENDPOINTS.TASKS) + '/' + taskId, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${sessionStorage.getItem('edugrid_token')}` }
+        });
+        
+        if (!response.ok) throw new Error('Failed to delete task');
+        
+        loadTasks();
+        if (typeof showToast === 'function') showToast('Task deleted!');
+      } catch (error) {
+        console.error('Error deleting task:', error);
+        alert('Error deleting task');
+      }
+    }
+
+    document.getElementById('search-tasks').addEventListener('input', (e) => {
+      const search = e.target.value.toLowerCase();
+      const filtered = allTasks.filter(t => 
+        t.title.toLowerCase().includes(search) || 
+        (t.description && t.description.toLowerCase().includes(search))
+      );
+      displayTasks(filtered);
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      if (confirm('Logout?')) {
+        sessionStorage.clear();
+        window.location.href = 'index.html';
+      }
+    });
+
+    loadTasks();
+  </script>
+</body>
+</html>
